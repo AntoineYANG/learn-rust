@@ -1,13 +1,29 @@
 use std::cmp::Ordering;
-use std::io::{stdin};
+use std::error::Error;
+use std::io::{self, stdin, ErrorKind, Read};
+use std::collections::*;
+use std::env;
+use std::fmt::{Debug, Display};
+use std::fs::File;
 
 use rand::Rng;
+
+pub mod garden;
+pub use crate::garden::Garden;
+use crate::garden::vegetables::asparagus as asparagus;
 
 
 // Declaring Constants
 const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {   // `main` can also return `()`
+    // `Box` is a smart pointer that allocates data on the heap rather than the stack.
+    // The `dyn` keyword indicates that the type inside the box is a trait object, which means that we don’t know the exact
+    // type of the value at compile time. Instead, we only know that the value will implement the `Error` trait.
+
+    let args: Vec<String> = env::args().collect();
+    dbg!(args);
+
     // This is a statement. Statements are instructions that perform some action and do not return a value.
     let mut t = true;
     if t {  // Rust will not automatically try to convert non-Boolean types to a Boolean
@@ -44,6 +60,18 @@ fn main() {
     print!("The character z is: {z}\n");
     print!("The character heart_eyed_cat is: {heart_eyed_cat}\n");
     print!("The number is: {number}\n");
+    let s1 = String::from("Hello, ");   // `s1` is valid again because we created a new String
+    let s2 = String::from("world!");
+    let s3 = s1 + &s2;   // `s1` is no longer valid because its ownership has been moved to `s3`
+    let _first_letter = &s3[0..1];   // String slices are references to a portion of a String
+    for c in s3.chars() {   // The `chars` method returns an iterator over the `char`s of a string slice.
+        print!("{c} ");
+    }
+    print!("\n");
+    for b in s3.bytes() {   // The `bytes` method returns an iterator over the bytes of a string slice.
+        print!("{b} ");
+    }
+    print!("\n");
 
     // variables and mutability
     let x = rand::thread_rng().gen_range(0..9);    // immutable
@@ -168,6 +196,11 @@ fn main() {
     s.clear();  // Notice that `_word` is no longer valid here, because we have a mutable reference to `s` and we are trying
                 // to modify it. Rust disallows the mutable reference in `clear` and the immutable reference in `_word` from
                 // existing at the same time.
+    // closures
+    let hello = || println!("Hello");
+    hello();
+    let add = |a, b| a + b;
+    println!("The value of add is: {}", add(5, 6));
 
     // struct
     let mut user1 = build_user(String::from("someusername123"), String::from("someone@example.com"));
@@ -200,6 +233,83 @@ fn main() {
     // The Option<T> enum
     let _some_number: Option<i32> = Some(5);
     let _absent_number: Option<i32> = None;
+    let config_max = Some(3u8);
+    if let Some(max) = config_max {
+        println!("The maximum is configured to be {max}");
+    } else {
+        println!("The maximum is not configured");
+    }
+
+    // modules
+    garden::vegetables::asparagus::grow_asparagus();
+    crate::garden::vegetables::asparagus::grow_asparagus();
+    asparagus::grow_asparagus();
+
+    // collections
+    let _v: Vec<i32> = Vec::new();
+    let _v = vec![1, 2, 3];
+    let mut v = Vec::new();
+    v.push(5);
+    // let _third: &i32 = &v[2];    // This will panic if the index is out of bounds
+    let _third: Option<&i32> = v.get(2);
+    match _third {
+        Some(third) => println!("The third element is: {third}"),
+        None => println!("There is no third element."),
+    }
+    for i in &mut v {
+        *i += 50;
+    }
+    for i in &v {
+        println!("{i}");
+    }
+    let mut scores = HashMap::new();
+    scores.insert(String::from("Blue"), 10);
+    let team_name = String::from("Blue");
+    let _score = scores.get(&team_name).copied().unwrap_or(0);  // This program handles the `Option` by calling
+                                                                        // copied to get an `Option<i32>` rather than an
+                                                                        // `Option<&i32>`, then `unwrap_or` to set `score`
+                                                                        // to zero if `scores` doesn’t have an entry for
+                                                                        // the key.
+    scores.insert(String::from("Blue"), 25);    // Overwriting a value
+    scores.entry(String::from("Yellow")).or_insert(50); // Adding a key and value only if the key isn’t
+                                                                    // already present
+    for (team_name, score) in &scores {
+        println!("Team: {}, Score: {}", team_name, score);
+    }
+    let text = "hello world wonderful world";
+    let mut map = HashMap::new();
+    for word in text.split_whitespace() {
+        let count = map.entry(word).or_insert(0);
+        *count += 1;
+    }
+    println!("{map:?}");
+
+    // error handling
+    // panic!("crash and burn");    // unrecoverable error
+    let greeting_file_result = File::open("hello.txt");    // recoverable error
+    let _greeting_file = match greeting_file_result {
+        Ok(file) => file,
+        Err(error) => match error.kind() {
+            ErrorKind::NotFound => match File::create("hello.txt") {
+                Ok(fc) => fc,
+                Err(e) => panic!("Problem creating the file: {:?}", e),
+            },
+            _ => panic!("Problem opening the file: {:?}", error),
+        },
+    };
+    let _greeting_file = File::open("hello.txt").unwrap_or_else(|error| {
+        if error.kind() == ErrorKind::NotFound {
+            File::create("hello.txt").unwrap_or_else(|error| {
+                panic!("Problem creating the file: {:?}", error);
+            })
+        } else {
+            panic!("Problem opening the file: {:?}", error);
+        }
+    });
+
+    
+
+    Ok(())
 }
 
 // Function definitions are also statements
@@ -222,7 +332,7 @@ fn takes_and_gives_back(a_string: String) -> String { // a_string comes into sco
 
 fn calculate_length(s: &String) -> usize {  // s is a reference to a String
                                             // You can also use `s: mut &String` to make the reference mutable
-    s.len()
+    return s.len();
 }
 
 fn first_word(s: &String) -> &str {
@@ -297,5 +407,115 @@ fn value_of_ip_addr(ip_addr: IpAddr) -> String {
     match ip_addr {
         IpAddr::V4(addr) => format!("IPv4 address: {}", addr),
         IpAddr::V6(addr) => format!("IPv6 address: {}", addr),
+    }
+}
+
+pub fn read_username_from_file() -> Result<String, io::Error> {
+    let mut username_file = File::open("hello.txt")?;   // The `?` operator can be used in functions that
+                                                                    // return `Result`.
+    let mut username = String::new();
+    username_file.read_to_string(&mut username)?;   // If the value of the Result is an `Err`, the `?` operator will
+                                                        // return the error from the function it’s used in. Otherwise, it
+                                                        // unwraps the value inside the `Ok` variant. The `?` operator is
+                                                        // essentially a shortcut for a match expression that handles the
+                                                        // `Ok` and `Err` cases.
+    Ok(username)
+}
+
+// generic types
+pub fn largest<T: PartialOrd>(list: &[T]) -> &T {   // `PartialOrd` is a trait that allows for comparison of values.
+                                                    // Use `+` to specify multiple trait bounds.
+    let mut largest = &list[0];
+
+    for item in list {
+        if item > largest {
+            largest = item;
+        }
+    }
+
+    largest
+}
+
+fn _some_function<T, U>(_t: &T, _u: &U) -> i32
+where
+    T: Display + Clone,
+    U: Clone + Debug,
+{
+    42
+}
+
+// traits
+pub trait Summary {
+    fn summarize(&self) -> String;
+    // use default implementation to provide a default behavior for the trait method
+    fn summarize_default(&self) -> String {
+        String::from("(Read more...)")
+    }
+    fn search<'a>(_query: &str, _contents: &'a str) -> Vec<&'a str> {
+        unimplemented!();
+    }
+}
+
+pub struct NewsArticle {
+    pub headline: String,
+    pub location: String,
+    pub author: String,
+    pub content: String,
+}
+
+impl Summary for NewsArticle {
+    fn summarize(&self) -> String {
+        format!("{}, by {} ({})", self.headline, self.author, self.location)
+    }
+}
+
+pub fn notify(item: &impl Summary) {
+    println!("Breaking news! {}", item.summarize());
+}
+
+pub struct Pair<T> {
+    pub x: T,
+    pub y: T,
+}
+
+impl<T> Pair<T> {
+    pub fn new(x: T, y: T) -> Self {
+        Self { x, y }
+    }
+}
+
+impl<T: Display + PartialOrd> Pair<T> {
+    pub fn cmp_display(&self) {
+        if self.x >= self.y {
+            println!("The largest member is x = {}", self.x);
+        } else {
+            println!("The largest member is y = {}", self.y);
+        }
+    }
+}
+
+// lifetimes
+pub fn longest<'a>(x: &'a str, y: &'a str) -> &'a str { // When we specify the lifetime parameters in this function signature,
+                                                    // we’re not changing the lifetimes of any values passed in or returned.
+                                                    // Rather, we’re specifying that the borrow checker should reject any
+                                                    // values that don’t adhere to these constraints.
+    if x.len() > y.len() { x } else { y }
+}
+
+// tests
+pub fn add(left: u64, right: u64) -> u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test] // The `#[test]` attribute indicates that this is a test function.
+            // Running `cargo test` will build your library in test mode and run the test functions.
+            // Add `#[ignore]` to a test function to prevent it from running unless you specifically ask for it.
+    fn it_works() {
+        let result = add(2, 2);
+        assert_eq!(result, 4);
     }
 }
