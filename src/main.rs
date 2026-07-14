@@ -1,0 +1,301 @@
+use std::cmp::Ordering;
+use std::io::{stdin};
+
+use rand::Rng;
+
+
+// Declaring Constants
+const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;
+
+fn main() {
+    // This is a statement. Statements are instructions that perform some action and do not return a value.
+    let mut t = true;
+    if t {  // Rust will not automatically try to convert non-Boolean types to a Boolean
+        println!("t is true");
+    } else {    // `else if` is also available
+        println!("t is false");
+    }
+    let z: char = 'ℤ'; // with explicit type annotation
+    let heart_eyed_cat = '😻';
+    let number = if t { 5 } else { 6 }; // If the types are mismatched, we’ll get an error.
+    let mut s1 = String::from("Hello, world!");
+    s1.push_str(" This is a string.");
+    let s2 = s1;    // `s1` is no longer valid because its ownership has been moved to `s2`
+                            // Consider cloning the value if the performance cost is acceptable if you need to use s1 after
+                            // this point: `let s2 = s1.clone();`
+                            //
+                            // Rust has a special annotation called the Copy trait that we can place on types that are stored
+                            // on the stack, as integers are. If a type implements the Copy trait, variables that use it do
+                            // not move, but rather are trivially copied, making them still valid after assignment to another
+                            // variable.
+                            // Rust won’t let us annotate a type with Copy if the type, or any of its parts, has implemented
+                            // the Drop trait. If the type needs something special to happen when the value goes out of scope
+                            // and we add the Copy annotation to that type, we’ll get a compile-time error.
+                            // As a general rule, any group of simple scalar values can implement Copy, and nothing that
+                            // requires allocation or is some form of resource can implement Copy. Here are some of the types
+                            // that implement Copy:
+                            // + All the integer types, such as u32.
+                            // + The Boolean type, bool, with values true and false.
+                            // + All the floating-point types, such as f64.
+                            // + The character type, char.
+                            // + Tuples, if they only contain types that also implement Copy. For example, (i32, i32)
+                            //   implements Copy, but (i32, String) does not.
+    print!("{s2} The constant THREE_HOURS_IN_SECONDS is: {THREE_HOURS_IN_SECONDS}\n");
+    print!("The character z is: {z}\n");
+    print!("The character heart_eyed_cat is: {heart_eyed_cat}\n");
+    print!("The number is: {number}\n");
+
+    // variables and mutability
+    let x = rand::thread_rng().gen_range(0..9);    // immutable
+                                                        // The kind of range expression we’re using here takes the form
+                                                        // `start..=end` and is **inclusive** on the lower and upper bounds
+    let mut y = 5; // mutable
+    println!("x = {x} and y = {y}");
+    y = {
+        let x = 3;
+        x + 1_000   // Number literals can also use _ as a visual separator to make the number easier to read
+        // Expressions do not include ending semicolons
+    };
+    println!("x = {x} and y + 2 = {}", y + 2);
+
+    let spaces = "   "; // This variable is immutable, and its type is `&str`, which is a string slice.
+    let spaces = spaces.len();   // We’re not allowed to mutate a variable’s type even if we use the `mut` keyword.
+                                        // However, we can *shadow* the previous variable by declaring a new variable with
+                                        // the same name.
+    println!("The length of spaces is: {spaces}");
+
+    // Integer Types in Rust
+    // 8-bit                    i8	    u8
+    // 16-bit                   i16	    u16
+    // 32-bit                   i32	    u32
+    // 64-bit                   i64	    u64
+    // 128-bit                  i128	u128
+    // Architecture-dependent	isize	usize
+
+    let mut counter = 0;
+    let _result = loop {
+        counter += 1;
+
+        println!("Please input a number.");
+    
+        let mut z = String::new();
+    
+        // receive user input
+        let input_handle = stdin();
+        input_handle
+            .read_line(&mut z) // references are immutable by default
+            .expect("Failed to read line"); // `read_line` puts whatever the user enters into the string we pass to it,
+                                            // but it also returns a `Result`` value. `Result` is an enumeration, often called
+                                            // an enum, which is a type that can be in one of multiple possible states.
+                                            // We call each possible state a variant.
+                                            //
+                                            // The purpose of these Result types is to encode error-handling information.
+                                            // `Result`’s variants are `Ok` and `Err`. The `Ok` variant indicates the operation
+                                            // was successful, and it contains the successfully generated value.
+                                            // The `Err` variant means the operation failed, and it contains information about
+                                            // how or why the operation failed.
+    
+        // Shadowing lets us reuse the guess variable name rather than forcing us to create two unique variables
+        let z = match z.trim().parse::<u32>() {
+            Ok(num) => num,
+            Err(_) => continue,
+        };
+    
+        println!("Your input: {z}");
+    
+        // A `match` expression is made up of arms. An arm consists of a pattern to match against, and the code that should be
+        // run if the value given to `match` fits that arm’s pattern. Rust takes the value given to `match` and looks through
+        // each arm’s pattern in turn. Patterns and the `match` construct are powerful Rust features: They let you express a
+        // variety of situations your code might encounter, and they make sure you handle them all.
+        match z.cmp(&x) {
+            Ordering::Less => println!("Your input is less than x"),
+            Ordering::Greater => println!("Your input is greater than x"),
+            Ordering::Equal => {
+                println!("Your input is equal to x");
+                break counter;  // This value will be returned out of the loop so that you can use it
+            },
+            // You have to cover all possible cases when using `match`, or the code will not compile.
+            // If you want to ignore a value, you can use `_` as a catchall pattern.
+            // You can also use `other => { /* code */ }` to catch all other cases, and the value will be bound to the
+            // variable `other`.
+        }
+    };
+    'outer: loop {
+        while t {
+            println!("This is the while loop");
+            t = false;
+        }
+        for number in (1..4).rev() {
+            println!("{number}!");
+        }
+        loop {
+            println!("This is the inner loop");
+            break 'outer;    // You can use a label to break out of an outer loop from within an inner loop
+        }
+    }
+
+    // tuple
+    let tup: (i32, f64, u8) = (500, 6.4, 1);
+    let (_x, y, _z) = tup;
+    let z = tup.2;
+    println!("The value of y is: {y}, and the value of z is: {z}");
+
+    // array
+    let a = [3; 5];
+    print!("The value of the array a is: {a:?}\n");
+    let mut a: [i32; 5] = [1, 2, 3, 4, 5];
+    println!("The value of the first element is: {}", a[0]);    // If the index is greater than or equal to the length,
+                                                                // Rust will panic. This check has to happen at runtime.
+    for element in a {
+        println!("The value of the element is: {element}");
+    }
+
+    // function
+    a[1] = five();
+    another_function(a[1], 'h');
+    takes_ownership(String::from("Hello, world!"));
+    takes_and_gives_back(String::from("Hello, world!"));
+    calculate_length(&String::from("Hello, world!"));   // Mutable references have one big restriction: If you have a
+                                                        // mutable reference to a value, you can have no other references
+                                                        // to that value. This code that attempts to create two mutable
+                                                        // references to s will fail.
+                                                        // Furthermore, Rust enforces a similar rule for combining mutable
+                                                        // and immutable references.
+    let mut s = String::from("hello world");
+    let _hello = &s[..5];
+    let _world = &s[6..];
+    let _word = first_word(&s);
+    s.clear();  // Notice that `_word` is no longer valid here, because we have a mutable reference to `s` and we are trying
+                // to modify it. Rust disallows the mutable reference in `clear` and the immutable reference in `_word` from
+                // existing at the same time.
+
+    // struct
+    let mut user1 = build_user(String::from("someusername123"), String::from("someone@example.com"));
+    user1.email = String::from("anotheremail@example.com");
+    let user2 = User {
+        email: String::from("another@example.com"),
+        ..user1 // The syntax `..` specifies that the remaining fields not explicitly set should have the same value as the
+                // fields in the given instance.
+    };
+    let black = Color(0, 0, 0);
+    let _red = black.0;
+    let _green = black.1;
+    let _blue = black.2;
+    let _subject = AlwaysEqual;
+    println!("The value of user2 is: {:?}", user2);
+    dbg!("The value of user2 is: {:?}", &user2);
+    print!("The value of user2 is: {}\n", user2.stringify());
+    let _user3 = user2.clone();
+
+    // enumeration
+    let four = IpAddrKind::V4;
+    let six = IpAddrKind::V6;
+    println!("The value of four is: {:?}", four);
+    println!("The value of six is: {:?}", six);
+    let home = IpAddr::V4(String::from("127.0.0.1"));
+    let loopback = IpAddr::V6(String::from("::1"));
+    println!("The value of home is: {:?}", home);
+    println!("The value of loopback is: {:?}", loopback);
+    print!("The value of home is: {}\n", value_of_ip_addr(home));
+    // The Option<T> enum
+    let _some_number: Option<i32> = Some(5);
+    let _absent_number: Option<i32> = None;
+}
+
+// Function definitions are also statements
+fn another_function(value: i32, unit_label: char) {
+    println!("The measurement is: {value}{unit_label}");
+}
+
+fn five() -> i32 {
+    5
+}
+
+fn takes_ownership(some_string: String) { // some_string comes into scope
+    println!("{}", some_string);
+} // Here, some_string goes out of scope and `drop` is called. The backing memory is freed.
+
+// This function takes a String and returns a String.
+fn takes_and_gives_back(a_string: String) -> String { // a_string comes into scope
+    a_string  // a_string is returned and moves out to the calling function
+}
+
+fn calculate_length(s: &String) -> usize {  // s is a reference to a String
+                                            // You can also use `s: mut &String` to make the reference mutable
+    s.len()
+}
+
+fn first_word(s: &String) -> &str {
+    let bytes = s.as_bytes();
+
+    for (i, &item) in bytes.iter().enumerate() {
+        if item == b' ' {
+            return &s[0..i];
+        }
+    }
+
+    &s[..]
+}
+
+// Rust does include functionality to print out debugging information, but we have to explicitly opt in to make that
+// functionality available for our struct. To do that, we add the outer attribute `#[derive(Debug)]` just before the
+// struct definition.
+#[derive(Debug)]
+struct User {
+    active: bool,
+    username: String,
+    email: String,
+    sign_in_count: u64,
+}
+
+impl User {
+    fn stringify(&self) -> String {
+        format!(
+            "User {{ active: {}, username: {}, email: {}, sign_in_count: {} }}",
+            self.active, self.username, self.email, self.sign_in_count
+        )
+    }
+    fn clone(&self) -> User {
+        User {
+            active: self.active,
+            username: self.username.clone(),
+            email: self.email.clone(),
+            sign_in_count: self.sign_in_count,
+        }
+    }
+}
+
+struct Color(i32, i32, i32);
+
+// You can also define structs that don’t have any fields! These are called unit-like structs because they behave similarly
+// to `()`, the unit type. Unit-like structs can be useful when you need to implement a trait on some type but don’t have
+// any data that you want to store in the type itself.
+struct AlwaysEqual;
+
+fn build_user(email: String, username: String) -> User {
+    User {
+        active: true,
+        username,   // field init shorthand
+        email,
+        sign_in_count: 1,
+    }
+}
+
+#[derive(Debug)]
+enum IpAddrKind {
+    V4,
+    V6,
+}
+
+#[derive(Debug)]
+enum IpAddr {   // We can put data directly into each variant of an enum.
+    V4(String), // We can also use structs as the data types in each variant like `Move { x: i32, y: i32 },`
+    V6(String),
+}
+
+fn value_of_ip_addr(ip_addr: IpAddr) -> String {
+    match ip_addr {
+        IpAddr::V4(addr) => format!("IPv4 address: {}", addr),
+        IpAddr::V6(addr) => format!("IPv6 address: {}", addr),
+    }
+}
