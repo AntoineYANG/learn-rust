@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::error::Error;
 use std::io::{self, stdin, ErrorKind, Read};
@@ -5,6 +6,11 @@ use std::collections::*;
 use std::env;
 use std::fmt::{Debug, Display};
 use std::fs::File;
+use std::ops::Deref;
+use std::rc::{Rc, Weak};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
 use rand::Rng;
 
@@ -18,6 +24,14 @@ const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;
 
 fn main() -> Result<(), Box<dyn Error>> {   // `main` can also return `()`
     // `Box` is a smart pointer that allocates data on the heap rather than the stack.
+    // What remains on the stack is the pointer to the heap data.
+    // You’ll use them most often in these situations:
+    // - When you have a type whose size can’t be known at compile time, and you want to use a value of that type in a
+    //   context that requires an exact size
+    // - When you have a large amount of data, and you want to transfer ownership but ensure that the data won’t be copied
+    //   when you do so
+    // - When you want to own a value, and you care only that it’s a type that implements a particular trait rather than
+    //   being of a specific type
     // The `dyn` keyword indicates that the type inside the box is a trait object, which means that we don’t know the exact
     // type of the value at compile time. Instead, we only know that the value will implement the `Error` trait.
 
@@ -307,7 +321,153 @@ fn main() -> Result<(), Box<dyn Error>> {   // `main` can also return `()`
         }
     });
 
-    
+    // smart pointers
+    let b = Box::new(5);
+    println!("b = {b}");
+    enum _List {
+        Cons(i32, Box<_List>),   // ecursive type `List` has infinite size so we need to use a `Box` pointer here
+        Nil,
+    }
+    assert_eq!(5, *b);
+    struct MySP<T: Display>(T);
+    impl<T: Display> MySP<T> {
+        fn new(x: T) -> MySP<T> {
+            MySP(x)
+        }
+    }
+    impl<T: Display> Deref for MySP<T> {
+        type Target = T;
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+    impl<T: Display> Drop for MySP<T> {
+        fn drop(&mut self) {    // Rust doesn’t let us call `drop` explicitly, because Rust would still automatically
+                                // call `drop` on the value at the end of `main`.
+            println!("Droping MySP with data `{}`!", self.0);
+        }
+    }
+    {
+        let x = 5;
+        let y = MySP::new(x);
+        assert_eq!(5, *y);
+    }
+    enum List {
+        Cons(i32, Rc<List>),
+        Nil
+    }
+    use List::{Cons, Nil};
+    {
+        let a = Rc::new(Cons(5, Rc::new(Cons(10, Rc::new(Nil)))));
+        println!("count after creating a = {}", Rc::strong_count(&a));
+        let b = Cons(3, Rc::clone(&a));
+        println!("count after creating b = {}", Rc::strong_count(&a));
+        {
+            let _c = Cons(4, Rc::clone(&a));
+            println!("count after creating c = {}", Rc::strong_count(&a));
+        }
+        println!("count after c goes out of scope = {}", Rc::strong_count(&a));
+        let _ = match b {
+            Cons(num, _next) => num,
+            Nil => -1
+        };
+    }
+    {
+        struct Counter {
+            count: RefCell<i32>,    // Interior Mutability
+        }
+        fn add(c: &Counter) {
+            *c.count.borrow_mut() += 1;
+        }
+        let c = Counter {
+            count: RefCell::new(0)
+        };
+        add(&c);
+    }
+    {
+        #[derive(Debug)]
+        struct Node {
+            value: i32,
+            parent: RefCell<Weak<Node>>,        // A `Weak<T>` pointer doesnot really **own** an object.
+                                                // Use `.upgrade()` to get an `Option<T>`.
+            children: RefCell<Vec<Rc<Node>>>
+        }
+        let leaf = Rc::new(Node {
+            value: 3,
+            parent: RefCell::new(Weak::new()),
+            children: RefCell::new(vec![])
+        });
+        let branch = Rc::new(Node {
+            value: 5,
+            parent: RefCell::new(Weak::new()),
+            children: RefCell::new(vec![Rc::clone(&leaf)])
+        });
+        *leaf.parent.borrow_mut() = Rc::downgrade(&branch); // create a `Weak<Node>` reference
+        println!("leaf parent = {:?}", leaf.parent.borrow().upgrade());
+        let _ = (*leaf).value;
+        let _ = (*leaf).children;
+    }
+
+    // concurrency
+    let _handle = thread::spawn(|| {
+        for i in 1..10 {
+            println!("hi number {i} from the spawned thread!");
+            thread::sleep(Duration::from_millis(1));
+        }
+    });
+    for i in 1..5 {
+        println!("hi number {i} from the main thread!");
+        thread::sleep(Duration::from_millis(1));
+    }
+    // hi number 1 from the main thread!
+    // hi number 1 from the spawned thread!
+    // hi number 2 from the main thread!
+    // hi number 2 from the spawned thread!
+    // hi number 3 from the main thread!
+    // hi number 3 from the spawned thread!
+    // hi number 4 from the main thread!
+    // hi number 4 from the spawned thread!
+    // hi number 5 from the spawned thread!
+    // 
+    // Use `_handle.join().unwrap()` to make sure the spawned thread finishes before `main` exits.
+    {
+        let v = vec![1, 2, 3];
+        let handle = thread::spawn(move || {    // By adding the move keyword before the closure, we force
+                                                                // the closure to take ownership of the values it’s using
+                                                                // rather than allowing Rust to infer that it should borrow
+                                                                // the values.
+            println!("Here's a vector: {v:?}");
+        });
+        handle.join().unwrap();
+    }
+    {
+        let (tx, rx) = mpsc::channel(); // Abbreviations for transmitter and receiver
+        thread::spawn(move || {
+            let val = String::from("hi");
+            tx.send(val).unwrap();
+        });
+        let received = rx.recv().unwrap();
+        println!("Got: {received}");
+    }
+    {
+        // share a value between multiple threads using `Mutex<T>`
+        let counter = Arc::new(Mutex::new(0));  // `Arc<T>` is a type like `Rc<T>` that is safe to use
+                                                                        // in concurrent situations
+        let mut handles = vec![];
+        for _ in 0..10 {
+            let counter = Arc::clone(&counter);  
+            let handle = thread::spawn(move || {
+                let mut num = counter.lock().unwrap();
+                *num += 1;
+            });
+            handles.push(handle);
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        println!("Result: {}", *counter.lock().unwrap());
+    }
+
 
     Ok(())
 }
